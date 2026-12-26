@@ -246,6 +246,7 @@ def api_resumen(filtros: A.Filtros = Filtrados):
         "mediana_salario": round(salario.mediana) if salario.mediana else None,
         "moneda": salario.currency or config.ASSUMED_CURRENCY,
         "total_sin_filtrar": len(store.jobs),
+        "activas": len(_activas(filtros)),
     }
 
 
@@ -434,8 +435,16 @@ def api_calce(perfil: str, limit: int = 25, offset: int = 0, filtros: A.Filtros 
 
 
 @app.get("/api/jobs")
-def api_jobs(limit: int = 200, offset: int = 0, filtros: A.Filtros = Filtrados):
-    jobs = sorted(_jobs(filtros), key=lambda j: j.published_at or 0, reverse=True)
+def api_jobs(
+    limit: int = 200,
+    offset: int = 0,
+    texto: str | None = None,
+    solo_activas: bool = False,
+    filtros: A.Filtros = Filtrados,
+):
+    activas = {j.id for j in _activas(filtros)}
+    jobs = [j for j in A.buscar(_jobs(filtros), texto) if not solo_activas or j.id in activas]
+    jobs.sort(key=lambda j: j.published_at or 0, reverse=True)
     pagina = jobs[offset : offset + limit]
     return {
         "total": len(jobs),
@@ -456,6 +465,9 @@ def api_jobs(limit: int = 200, offset: int = 0, filtros: A.Filtros = Filtrados):
                 "moneda": j.currency,
                 "published_at": j.published_at,
                 "tags": sorted({t.slug for t in j.tags}),
+                "activa": j.id in activas,
+                # Las claves con que filtra static/estatico.js; las de arriba son para mostrar.
+                "claves": {"categoria": j.category_slug, "seniority": j.seniority, "remoto": j.remote},
             }
             for j in pagina
         ],

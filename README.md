@@ -78,7 +78,7 @@ ofertas activas) que se abre en cualquier navegador, también en el teléfono, s
 cada ruta a la app real y guarda las respuestas dentro de la página; un `fetch` de reemplazo
 ([`static/estatico.js`](static/estatico.js)) contesta desde ahí, así que es el mismo dashboard
 con los mismos números. Se puede abrir tal cual, subir a un hosting estático o publicar como
-página. La barra de filtros no existe en esta versión: todas las cifras van sin filtrar.
+página. La lista de ofertas se filtra en el navegador; los gráficos van sin filtrar.
 
 Opciones útiles de la ingesta: `--db RUTA`, `--sandbox`, `--per-page N` (máx. 120), `--rate N`
 (peticiones por segundo, 2 por defecto), `--lang es|en|pt`, `-v`.
@@ -205,7 +205,7 @@ Para publicar a mano: `python scripts/exportar_estatico.py --salida dist/web/ind
 ## Tests
 
 ```bash
-pytest -q          # 244 tests, ~3 s
+pytest -q          # 246 tests, ~3 s
 ```
 
 Con fixtures fijas y **sin salir a internet**: `tests/conftest.py` bloquea la resolución de nombres

@@ -13,8 +13,9 @@ mismos números que el dashboard en vivo— y deja las respuestas en un <script>
 `static/estatico.js` reemplaza a fetch() y contesta desde ahí, así que
 dashboard.js no se entera de que no hay servidor.
 
-Lo que no puede ser estático: la barra de filtros. Se cambia por un aviso y
-todas las cifras van sin filtrar.
+La barra de filtros general no va: los gráficos los calcula Python y aquí van sin
+filtrar. La lista de ofertas sí se filtra, en el navegador, porque la página ya
+las trae todas.
 
 **Si cambias en dashboard.js los parámetros con que se llama a /api/*,
 actualiza las PETICIONES de abajo**: una respuesta que falta sale en la página

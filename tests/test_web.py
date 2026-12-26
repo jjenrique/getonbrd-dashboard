@@ -105,6 +105,24 @@ def test_resumen(cliente):
     assert d["moneda"] == "USD"
 
 
+def test_las_vencidas_no_cuentan_como_activas(cliente):
+    """Activa = vista en la última ingesta. El histórico se informa aparte."""
+    ids = [j["id"] for j in cliente.get("/api/jobs").json()["items"]]
+    conn = connect(web.store.db_path)
+    with conn:
+        conn.execute("INSERT INTO snapshots (id, run_at) VALUES (2, '2026-08-02T00:00:00+00:00')")
+        conn.execute("INSERT INTO job_snapshots (snapshot_id, job_id) VALUES (2, ?)", (ids[0],))
+    conn.close()
+    web.store = web.Store(web.store.db_path)      # el monkeypatch de `cliente` lo restaura
+
+    resumen = cliente.get("/api/resumen").json()
+    assert (resumen["activas"], resumen["ofertas"]) == (1, 3)
+    assert [j["id"] for j in cliente.get("/api/jobs?solo_activas=1").json()["items"]] == [ids[0]]
+    assert {j["id"]: j["activa"] for j in cliente.get("/api/jobs").json()["items"]} == {
+        i: i == ids[0] for i in ids
+    }
+
+
 def test_los_filtros_se_aplican(cliente):
     """El filtro llega hasta el JSON, no solo hasta el formulario."""
     todas = cliente.get("/api/resumen").json()

@@ -6,10 +6,14 @@ from __future__ import annotations
 import importlib.util
 import json
 import re
+import shutil
+import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
+
+from fastapi.testclient import TestClient
 
 from gob import web
 from gob.ingest import parse_job, store_job
@@ -71,9 +75,53 @@ def test_trae_todo_lo_que_pide_la_pagina(pagina):
     assert r["/api/calce?perfil=front&limit=25&offset=0"]["total"] == 3
 
 
+CONSULTAS = [
+    "limit=50&offset=0",
+    "limit=2&offset=1",
+    "solo_activas=1",
+    "categoria=programacion",
+    "categoria=no-existe",
+    "seniority=senior",
+    "remoto=si",
+    "remoto=no",
+    "pais=Peru",
+    "pais=Chile&remoto=si",
+    "desde=2026-08-09&hasta=2026-08-09",
+    "hasta=2020-01-01",
+    "texto=DEVOPS",
+    "texto=d%C3%A9vops",
+    "texto=devops+zzz",
+]
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="hace falta Node para correr estatico.js")
+def test_la_lista_filtra_igual_con_y_sin_servidor(pagina, tmp_path):
+    """Las reglas están escritas dos veces, en Python y en JavaScript."""
+    urls = [f"/api/jobs?{q}" for q in CONSULTAS]
+    guion = tmp_path / "filtrar.js"
+    guion.write_text(
+        "globalThis.window = globalThis;\n"
+        f"window.GOB_ESTATICO = {json.dumps({'respuestas': _datos(pagina)})};\n"
+        + (RAIZ / "static" / "estatico.js").read_text(encoding="utf-8")
+        + f"\nPromise.all({json.dumps(urls)}.map((u) => fetch(u).then((r) => r.json())))"
+        ".then((r) => console.log(JSON.stringify(r)));\n",
+        encoding="utf-8",
+    )
+    salida = subprocess.run(["node", str(guion)], capture_output=True, check=True, timeout=30).stdout
+    con_js = json.loads(salida.decode("utf-8"))
+
+    cliente = TestClient(web.app)
+    con_python = [cliente.get(u).json() for u in urls]
+    for url, js, py in zip(urls, con_js, con_python, strict=True):
+        assert js == py, url
+    # Que el ejemplo ejercite los filtros: si todos dieran lo mismo, no probaría nada.
+    assert {0, 1, 3} <= {d["total"] for d in con_python}
+
+
 def test_es_un_solo_archivo_sin_servidor(pagina):
     assert "/static/" not in pagina                      # CSS y JS van dentro
-    assert '<form class="filtros"' not in pagina        # sin servidor no hay filtros
+    assert '<form class="filtros"' not in pagina        # la barra general necesita servidor
+    assert 'id="filtros-ofertas"' in pagina             # la lista se filtra en el navegador
     assert "Versión estática" in pagina and "2026-11-26 22:00" in pagina
     assert "window.fetch = function" in pagina          # el reemplazo de fetch
 

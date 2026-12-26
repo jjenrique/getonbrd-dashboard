@@ -32,7 +32,7 @@
     <p class="sub">
       {% if estado.ultimo_snapshot %}
         Última ingesta: <time>{{ estado.ultimo_snapshot.run_at[:16].replace("T", " ") }} UTC</time>
-        · {{ estado.jobs }} ofertas · {{ estado.snapshots }} snapshot{{ "s" if estado.snapshots != 1 }}
+        · {{ estado.jobs }} ofertas vistas en total · {{ estado.snapshots }} snapshot{{ "s" if estado.snapshots != 1 }}
       {% else %}
         Base de datos vacía
       {% endif %}
@@ -64,7 +64,8 @@
 {% if estatico %}
 <div class="aviso aviso--estatico">
   <strong>Versión estática</strong>, generada el {{ estatico.generado }} UTC con los datos de la última
-  ingesta. No tiene filtros: todas las cifras son sin filtrar. El dashboard con filtros se corre en local:
+  ingesta. Puedes filtrar la <a href="#seccion-ofertas">lista de ofertas</a>; los gráficos van sin filtrar.
+  El dashboard que filtra todo se corre en local:
   <a href="https://github.com/jjenrique/getonbrd-dashboard" target="_blank" rel="noopener">código e instrucciones</a>.
 </div>
 {% else %}
@@ -255,6 +256,50 @@
         <p class="sub" id="nota-ofertas"></p>
       </div>
     </header>
+    <form class="filtros filtros--lista" id="filtros-ofertas" autocomplete="off">
+      <label class="filtros__buscar">
+        <span>Buscar</span>
+        <input type="search" name="texto" placeholder="Título, empresa o tecnología">
+      </label>
+      {# En local estos filtros ya están arriba y afectan a toda la página. #}
+      {% if estatico %}
+      <label>
+        <span>Categoría</span>
+        <select name="categoria">
+          <option value="">Todas</option>
+          {% for slug, nombre, n in opciones.categorias %}<option value="{{ slug }}">{{ nombre }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>
+        <span>Seniority</span>
+        <select name="seniority">
+          <option value="">Todas</option>
+          {% for clave, n in opciones.seniorities %}<option value="{{ clave }}">{{ seniority_es.get(clave, clave) }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>
+        <span>Remoto</span>
+        <select name="remoto">
+          <option value="">Indiferente</option>
+          <option value="si">Sí</option>
+          <option value="no">No</option>
+        </select>
+      </label>
+      <label>
+        <span>País</span>
+        <select name="pais">
+          <option value="">Todos</option>
+          {% for nombre, n in opciones.paises %}<option value="{{ nombre }}">{{ nombre }}</option>{% endfor %}
+        </select>
+      </label>
+      <label><span>Publicadas desde</span><input type="date" name="desde"></label>
+      <label><span>hasta</span><input type="date" name="hasta"></label>
+      {% endif %}
+      <label class="filtros__casilla">
+        <input type="checkbox" name="solo_activas" value="1" checked> Solo activas
+      </label>
+      <div class="filtros__acciones"><button type="reset" class="boton-fantasma">Limpiar</button></div>
+    </form>
     <div id="tabla-ofertas"></div>
     <div class="paginador"><button id="mas-ofertas" type="button">Ver más</button></div>
   </section>
