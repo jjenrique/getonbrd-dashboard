@@ -41,6 +41,7 @@
   <button type="button" id="conmutador-tema" class="boton-fantasma" aria-pressed="false">Tema</button>
 </header>
 
+<div class="barra">
 <nav class="navegacion" id="navegacion" aria-label="Secciones de la página">
   <a href="#kpis">Resumen</a>
   <a href="#seccion-calce">Para ti</a>
@@ -53,6 +54,11 @@
   <a href="#seccion-empresas">Empresas</a>
   <a href="#seccion-ofertas">Ofertas</a>
 </nav>
+<div class="alcance" id="alcance" role="group" aria-label="Qué ofertas se cuentan">
+  <button type="button" data-alcance="activas" aria-pressed="true" title="Solo las que siguen publicadas: lo que se pide hoy">Activas</button>
+  <button type="button" data-alcance="todas" aria-pressed="false" title="Todas las vistas desde la primera ingesta, también las vencidas: el mercado en el tiempo">Todas</button>
+</div>
+</div>
 
 {% if not estado.jobs %}
 <div class="aviso aviso--serio">
@@ -75,7 +81,7 @@
     <select name="categoria">
       <option value="">Todas</option>
       {% for slug, nombre, n in opciones.categorias %}
-        <option value="{{ slug }}" {{ "selected" if valores.categoria == slug }}>{{ nombre }} ({{ n }})</option>
+        <option value="{{ slug }}" {{ "selected" if valores.categoria == slug }}>{{ nombre }}</option>
       {% endfor %}
     </select>
   </label>
@@ -85,7 +91,7 @@
     <select name="seniority">
       <option value="">Todas</option>
       {% for clave, n in opciones.seniorities %}
-        <option value="{{ clave }}" {{ "selected" if valores.seniority == clave }}>{{ seniority_es.get(clave, clave) }} ({{ n }})</option>
+        <option value="{{ clave }}" {{ "selected" if valores.seniority == clave }}>{{ seniority_es.get(clave, clave) }}</option>
       {% endfor %}
     </select>
   </label>
@@ -104,7 +110,7 @@
     <select name="pais">
       <option value="">Todos</option>
       {% for nombre, n in opciones.paises[:25] %}
-        <option value="{{ nombre }}" {{ "selected" if valores.pais == nombre }}>{{ nombre }} ({{ n }})</option>
+        <option value="{{ nombre }}" {{ "selected" if valores.pais == nombre }}>{{ nombre }}</option>
       {% endfor %}
     </select>
   </label>
@@ -171,7 +177,7 @@
       </div>
       <div class="leyenda" id="leyenda-top"></div>
     </header>
-    <div class="lienzo lienzo--alto"><canvas id="grafico-top"></canvas></div>
+    <div class="lienzo lienzo--alto"><canvas id="grafico-top"></canvas><p class="vacio">Sin ofertas para estos filtros.</p></div>
     <details class="tabla-alterna"><summary>Ver como tabla</summary><div id="tabla-top"></div></details>
   </section>
 
@@ -183,16 +189,17 @@
       </div>
       <div class="leyenda" id="leyenda-seniority"></div>
     </header>
-    <div class="lienzo lienzo--medio"><canvas id="grafico-seniority"></canvas></div>
+    <div class="lienzo lienzo--medio"><canvas id="grafico-seniority"></canvas><p class="vacio">Sin ofertas para estos filtros.</p></div>
     <details class="tabla-alterna"><summary>Ver como tabla</summary><div id="tabla-seniority"></div></details>
   </section>
 
   <section class="tarjeta tarjeta--ancha" id="seccion-evolucion">
     <header class="tarjeta__cabecera">
       <div>
-        <h2>Evolución entre snapshots</h2>
-        <p class="sub">Elige hasta 5 tecnologías. La serie empieza en la primera ingesta:
-          la API solo devuelve ofertas activas, no hay histórico retroactivo.</p>
+        <h2>Evolución en el tiempo</h2>
+        <p class="sub">Cuántas ofertas activas pedían cada tecnología en cada fecha; no depende del
+          selector Activas / Todas. Elige hasta 5. La línea punteada cruza periodos de más de dos
+          semanas sin lecturas: ahí no sabemos qué pasó.</p>
       </div>
       <div class="leyenda" id="leyenda-tendencia"></div>
     </header>
@@ -210,7 +217,7 @@
           explicaría el azar. El conteo bruto siempre corona lo más común; el lift saca la pareja real.</p>
       </div>
     </header>
-    <div class="lienzo lienzo--medio"><canvas id="grafico-coocurrencia"></canvas></div>
+    <div class="lienzo lienzo--medio"><canvas id="grafico-coocurrencia"></canvas><p class="vacio">Sin ofertas para estos filtros.</p></div>
     <details class="tabla-alterna"><summary>Ver como tabla</summary><div id="tabla-coocurrencia"></div></details>
   </section>
 
@@ -221,7 +228,7 @@
         <p class="sub" id="nota-salarios"></p>
       </div>
     </header>
-    <div class="lienzo lienzo--medio"><canvas id="grafico-salarios"></canvas></div>
+    <div class="lienzo lienzo--medio"><canvas id="grafico-salarios"></canvas><p class="vacio">Sin ofertas para estos filtros.</p></div>
     <details class="tabla-alterna"><summary>Ver como tabla</summary><div id="tabla-salarios"></div></details>
   </section>
 
@@ -295,9 +302,6 @@
       <label><span>Publicadas desde</span><input type="date" name="desde"></label>
       <label><span>hasta</span><input type="date" name="hasta"></label>
       {% endif %}
-      <label class="filtros__casilla">
-        <input type="checkbox" name="solo_activas" value="1" checked> Solo activas
-      </label>
       <div class="filtros__acciones"><button type="reset" class="boton-fantasma">Limpiar</button></div>
     </form>
     <div id="tabla-ofertas"></div>

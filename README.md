@@ -101,10 +101,11 @@ reingesta se ve sin reiniciar el servidor.
 |---|---|
 | Ofertas para ti | en qué perfil de búsqueda hay más oportunidad y qué ofertas **activas** calzan mejor con cada uno |
 | Barra de filtros | categoría, seniority, remoto, país y rango de fechas; se aplican a todo lo demás |
+| Selector Activas / Todas | si los paneles cuentan solo lo publicado hoy o todo lo visto desde la primera ingesta |
 | KPIs | ofertas, empresas, tecnologías, % remoto y mediana de sueldo con su cobertura |
 | Top 25 tecnologías | barras apiladas que separan el **tag oficial** de lo **deducido del texto** |
 | Reparto por seniority | a qué nivel se pide cada tecnología |
-| Evolución entre snapshots | hasta 5 tecnologías a elegir; avisa si no hay histórico suficiente |
+| Evolución en el tiempo | hasta 5 tecnologías a elegir, con el eje según la fecha real y un punto por día; avisa si no hay histórico suficiente |
 | Co-ocurrencia | con qué aparece una tecnología, con conteo y **lift** |
 | Sueldos | mediana, p25 y p75 por tecnología, con el *n* siempre a la vista |
 | Mis brechas | lo que se pide y no tengo, por volumen y afinidad |
@@ -205,7 +206,7 @@ Para publicar a mano: `python scripts/exportar_estatico.py --salida dist/web/ind
 ## Tests
 
 ```bash
-pytest -q          # 246 tests, ~3 s
+pytest -q          # 247 tests, ~3 s
 ```
 
 Con fixtures fijas y **sin salir a internet**: `tests/conftest.py` bloquea la resolución de nombres

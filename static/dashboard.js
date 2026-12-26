@@ -38,15 +38,27 @@ const pct = (n) => (n === null || n === undefined ? "—" : `${Math.round(n)}%`)
 const esc = (s) =>
   String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
-async function traer(ruta, extra = "") {
-  const sep = Q && extra ? "&" : "";
-  const qs = [Q, extra].filter(Boolean).join(sep);
+/* Qué ofertas se cuentan: las activas o todas las vistas. Lo cambia el selector
+   de la barra. Estas rutas no dependen de él: los perfiles son para postular
+   (siempre activas) y la tendencia necesita el histórico. */
+let soloActivas = true;
+const SIN_ALCANCE = ["/api/perfiles", "/api/calce", "/api/tendencia"];
+
+async function traer(ruta, extra = "", activas = soloActivas) {
+  const alcance = activas && !SIN_ALCANCE.includes(ruta) ? "solo_activas=1" : "";
+  const qs = [Q, extra, alcance].filter(Boolean).join("&");
   const r = await fetch(`${ruta}${qs ? "?" + qs : ""}`);
   if (!r.ok) throw new Error(`${ruta} devolvió ${r.status}`);
   return r.json();
 }
 
 const $ = (sel) => document.querySelector(sel);
+
+/** Dibuja en un canvas, quitando antes el gráfico que tuviera. */
+function graficar(sel, config) {
+  Chart.getChart($(sel))?.destroy();
+  return new Chart($(sel), config);
+}
 
 function tabla(destino, columnas, filas) {
   if (!filas.length) {
@@ -120,13 +132,15 @@ const ejeCategoria = () => ({
 
 async function pintarKpis() {
   const d = await traer("/api/resumen");
-  const filtrado = d.ofertas !== d.total_sin_filtrar;
+  const desde = d.vistas === d.total_sin_filtrar ? "desde el inicio" : "con estos filtros";
   const tarjetas = [
     // La BD guarda también las vencidas: sin separarlas, el histórico se lee como oferta vigente.
-    { valor: num(d.activas), etiqueta: "ofertas activas", nota: `de ${num(d.ofertas)} vistas ${filtrado ? "con estos filtros" : "desde el inicio"}` },
+    soloActivas
+      ? { valor: num(d.activas), etiqueta: "ofertas activas", nota: `de ${num(d.vistas)} vistas ${desde}` }
+      : { valor: num(d.vistas), etiqueta: `ofertas vistas ${desde}`, nota: `${num(d.activas)} siguen activas` },
     { valor: num(d.empresas), etiqueta: "empresas" },
     { valor: num(d.tags), etiqueta: "tecnologías distintas" },
-    { valor: pct(d.ofertas ? (100 * d.remotas) / d.ofertas : 0), etiqueta: "remotas", nota: `${num(d.remotas)} de ${num(d.ofertas)} vistas` },
+    { valor: pct(d.ofertas ? (100 * d.remotas) / d.ofertas : 0), etiqueta: "remotas", nota: `${num(d.remotas)} de ${num(d.ofertas)}` },
     {
       valor: d.mediana_salario ? num(d.mediana_salario) : "—",
       etiqueta: `mediana ${d.moneda}/mes`,
@@ -156,7 +170,7 @@ async function pintarTop() {
     { color: texto, texto: "Deducido de la descripción" },
   ]);
 
-  new Chart($("#grafico-top"), {
+  graficar("#grafico-top", {
     type: "bar",
     data: {
       labels: datos.map((d) => d.slug),
@@ -221,7 +235,7 @@ async function pintarSeniority() {
     d.seniorities.map((s, i) => ({ color: colorDe(s.clave, i), texto: s.nombre }))
   );
 
-  new Chart($("#grafico-seniority"), {
+  graficar("#grafico-seniority", {
     type: "bar",
     data: {
       labels: d.filas.map((f) => f.slug),
@@ -254,7 +268,6 @@ async function pintarSeniority() {
 
 /* ---------------------------------------------------------------- tendencia */
 
-let graficoTendencia = null;
 let tagsTendencia = [];
 
 /* Etiqueta directa al final de cada línea: es lo que permite leer las series
@@ -306,6 +319,61 @@ const etiquetasFinales = {
   },
 };
 
+/* El eje X es tiempo real: la distancia entre dos puntos es la que hubo entre
+   las dos lecturas. Chart.js pide una librería de fechas para su escala "time";
+   con una lineal en milisegundos y estas marcas de calendario no hace falta. */
+const DIA = 86400000;
+const HUECO = 14 * DIA;      // sin lecturas por más tiempo, la línea va punteada
+
+const fechaCorta = (ms) => new Date(ms).toLocaleDateString("es-CL", { day: "numeric", month: "short", timeZone: "UTC" });
+
+/** Fechas redondas entre dos instantes: días o semanas y, si no caben, inicios de mes. */
+function marcasDeTiempo(min, max, caben) {
+  const inicio = Math.ceil(min / DIA) * DIA;
+  const paso = [1, 2, 7, 14].map((d) => d * DIA).find((p) => (max - min) / p <= caben);
+  const marcas = [];
+  if (paso) {
+    for (let t = inicio; t <= max; t += paso) marcas.push(t);
+    return marcas;
+  }
+  const d = new Date(min);
+  const meses = (max - min) / (30.4 * DIA);
+  const salto = [1, 2, 3, 6, 12].find((s) => meses / s <= caben) || Math.ceil(meses / caben / 12) * 12;
+  // Contados desde enero, para que un salto de 3 caiga en ene, abr, jul y oct.
+  for (let m = Math.ceil((d.getUTCMonth() + (d.getUTCDate() > 1 ? 1 : 0)) / salto) * salto; ; m += salto) {
+    const t = Date.UTC(d.getUTCFullYear(), m, 1);
+    if (t > max) return marcas;
+    marcas.push(t);
+  }
+}
+
+function ejeTiempo(min, max) {
+  if (min === max) { min -= DIA; max += DIA; }
+  return {
+    type: "linear",
+    min,
+    max,
+    grid: { color: T.rejilla, drawTicks: false, lineWidth: 1 },
+    border: { color: T.eje },
+    afterBuildTicks: (eje) => {
+      const caben = Math.max(2, Math.floor(eje.chart.width / 90));
+      eje.ticks = marcasDeTiempo(min, max, caben).map((value) => ({ value }));
+    },
+    ticks: {
+      color: T.tinta2,
+      font: { size: 11 },
+      autoSkip: false,
+      maxRotation: 0,
+      // El año va solo en la primera marca y cuando cambia.
+      callback: (v, i, marcas) => {
+        const anio = new Date(v).getUTCFullYear();
+        const cambia = i === 0 || new Date(marcas[i - 1].value).getUTCFullYear() !== anio;
+        return cambia ? [fechaCorta(v), String(anio)] : fechaCorta(v);
+      },
+    },
+  };
+}
+
 async function pintarTendencia() {
   const d = await traer("/api/tendencia", tagsTendencia.length ? `tags=${tagsTendencia.join(",")}` : "");
   const paleta = SERIES();
@@ -313,7 +381,7 @@ async function pintarTendencia() {
   const aviso = $("#aviso-tendencia");
   aviso.innerHTML = d.historico_insuficiente
     ? `<div class="aviso aviso--serio"><strong>Histórico insuficiente.</strong>
-         Solo hay ${d.n_snapshots} snapshot. La API únicamente devuelve ofertas activas, así que
+         Solo hay lecturas de un día. La API únicamente devuelve ofertas activas, así que
          la serie empieza a existir desde la primera ingesta y crece hacia adelante:
          corre <code>python -m gob.ingest --full</code> otro día para tener con qué comparar.</div>`
     : "";
@@ -323,30 +391,34 @@ async function pintarTendencia() {
     d.series.map((s, i) => ({ color: paleta[i % paleta.length], texto: s.slug }))
   );
 
-  const etiquetas = (d.series[0]?.puntos || []).map((p) => p.run_at.slice(0, 10));
-  if (graficoTendencia) graficoTendencia.destroy();
-  graficoTendencia = new Chart($("#grafico-tendencia"), {
+  const lecturas = d.series[0]?.puntos || [];
+  const instantes = lecturas.map((p) => Date.parse(p.run_at));
+  const radio = lecturas.length > 30 ? 2 : 4;       // con lecturas diarias se tocarían
+  graficar("#grafico-tendencia", {
     type: "line",
     data: {
-      labels: etiquetas,
       datasets: d.series.map((s, i) => ({
         label: s.slug,
-        data: s.puntos.map((p) => p.ofertas),
+        data: s.puntos.map((p, j) => ({ x: instantes[j], y: p.ofertas })),
+        segment: { borderDash: (c) => (c.p1.parsed.x - c.p0.parsed.x > HUECO ? [5, 5] : undefined) },
         borderColor: paleta[i % paleta.length],
         backgroundColor: paleta[i % paleta.length],
         borderWidth: 2,
-        tension: 0.15,
-        pointRadius: 4,
+        pointRadius: radio,
         pointHoverRadius: 6,
         pointBorderColor: T.superficie,     // anillo de 2px del color de la superficie
-        pointBorderWidth: 2,
+        pointBorderWidth: radio > 2 ? 2 : 0,
         pointHitRadius: 14,
       })),
     },
     options: base({
       layout: { padding: { right: 96 } },   // sitio para las etiquetas finales
       interaction: { mode: "index", intersect: false },
-      scales: { x: ejeCategoria(), y: { beginAtZero: true, ...ejeValor("ofertas") } },
+      scales: {
+        x: ejeTiempo(instantes[0] ?? Date.now(), instantes[instantes.length - 1] ?? Date.now()),
+        y: { beginAtZero: true, ...ejeValor("ofertas activas") },
+      },
+      plugins: { tooltip: { callbacks: { title: (ctx) => lecturas[ctx[0].dataIndex].run_at.slice(0, 10) } } },
     }),
     plugins: [etiquetasFinales],
   });
@@ -354,11 +426,16 @@ async function pintarTendencia() {
   tabla(
     $("#tabla-tendencia"),
     [
-      { titulo: "Tecnología", valor: (s) => esc(s.slug) },
-      ...etiquetas.map((e, i) => ({ titulo: e, num: true, valor: (s) => num(s.puntos[i]?.ofertas) })),
-      { titulo: "Variación", num: true, valor: (s) => (s.variacion === null ? "—" : (s.variacion > 0 ? "+" : "") + s.variacion) },
+      { titulo: "Fecha", valor: (f) => f.fecha },
+      ...d.series.map((s, i) => ({ titulo: esc(s.slug), num: true, valor: (f) => f.valores[i] })),
     ],
-    d.series
+    // Una fila por fecha, la más nueva arriba: con lecturas diarias, una columna por fecha no cabría.
+    lecturas.length
+      ? [
+          { fecha: "Variación total", valores: d.series.map((s) => (s.variacion === null ? "—" : (s.variacion > 0 ? "+" : "") + s.variacion)) },
+          ...lecturas.map((p, j) => ({ fecha: p.run_at.slice(0, 10), valores: d.series.map((s) => num(s.puntos[j].ofertas)) })).reverse(),
+        ]
+      : []
   );
 }
 
@@ -402,14 +479,11 @@ function montarSelectorTendencia(top) {
 
 /* ------------------------------------------------------------ co-ocurrencia */
 
-let graficoCoocurrencia = null;
-
 async function pintarCoocurrencia(tag) {
-  const d = await traer("/api/co-ocurrencia", `tag=${encodeURIComponent(tag)}&limit=12`);
+  const d = tag ? await traer("/api/co-ocurrencia", `tag=${encodeURIComponent(tag)}&limit=12`) : { items: [] };
   const color = SERIES()[0];
 
-  if (graficoCoocurrencia) graficoCoocurrencia.destroy();
-  graficoCoocurrencia = new Chart($("#grafico-coocurrencia"), {
+  graficar("#grafico-coocurrencia", {
     type: "bar",
     data: {
       labels: d.items.map((c) => c.slug),
@@ -447,9 +521,12 @@ async function pintarCoocurrencia(tag) {
 
 function montarSelectorCoocurrencia(top) {
   const sel = $("#selector-coocurrencia");
+  const elegido = sel.value;
   sel.innerHTML = top.slice(0, 30).map((t) => `<option value="${esc(t.slug)}">${esc(t.slug)}</option>`).join("");
-  sel.addEventListener("change", () => pintarCoocurrencia(sel.value));
-  if (top.length) pintarCoocurrencia(top[0].slug);
+  if (!top.length) return pintarCoocurrencia("");
+  // Al cambiar de alcance se conserva la tecnología que se estaba mirando.
+  sel.value = top.some((t) => t.slug === elegido) ? elegido : top[0].slug;
+  return pintarCoocurrencia(sel.value);
 }
 
 /* ------------------------------------------------------------------ sueldos */
@@ -464,7 +541,7 @@ async function pintarSalarios() {
     Mediana del conjunto: <strong>${num(d.global.mediana)}</strong> sobre ${num(d.global.n_con_salario)}
     de ${num(d.global.n_total)} ofertas (${d.global.cobertura}%).`;
 
-  new Chart($("#grafico-salarios"), {
+  graficar("#grafico-salarios", {
     type: "bar",
     data: {
       labels: d.items.map((s) => s.slug),
@@ -842,30 +919,47 @@ function montarNavegacion() {
 
 /* --------------------------------------------------------------- arranque */
 
-async function iniciar() {
-  montarTema();
-  montarNavegacion();
+/** Todo lo que cambia con el selector Activas / Todas. */
+async function pintarSegunAlcance() {
+  document.querySelectorAll("#alcance button").forEach((b) =>
+    b.setAttribute("aria-pressed", String((b.dataset.alcance === "activas") === soloActivas))
+  );
   const resumen = await pintarKpis();
-  if (!resumen.ofertas) {
-    document.querySelectorAll(".lienzo").forEach((c) => {
-      c.innerHTML = '<p class="vacio">Sin ofertas para estos filtros.</p>';
-    });
-    return;
-  }
-
-  const top = await pintarTop();
-  montarSelectorTendencia(top);
-  montarSelectorCoocurrencia(top);
-
+  document.body.classList.toggle("sin-ofertas", !resumen.ofertas);
+  offsetOfertas = 0;
   await Promise.all([
-    pintarPerfiles(),
+    pintarTop().then(montarSelectorCoocurrencia),
     pintarSeniority(),
-    pintarTendencia(),
     pintarSalarios(),
     pintarBrechas(),
     pintarEmpresas(),
     pintarOfertas(),
   ]);
+}
+
+function montarAlcance() {
+  let turno = Promise.resolve();      // de a uno: dos cambios seguidos no se mezclan
+  $("#alcance").addEventListener("click", (ev) => {
+    const boton = ev.target.closest("[data-alcance]");
+    if (!boton) return;
+    turno = turno.then(() => {
+      soloActivas = boton.dataset.alcance === "activas";
+      try { localStorage.setItem("gob-alcance", boton.dataset.alcance); } catch (_) { /* sin storage: da igual */ }
+      return pintarSegunAlcance();
+    }).catch(mostrarError);
+  });
+}
+
+async function iniciar() {
+  montarTema();
+  montarNavegacion();
+  try { soloActivas = localStorage.getItem("gob-alcance") !== "todas"; } catch (_) { /* idem */ }
+  $("#selector-coocurrencia").addEventListener("change", (ev) => pintarCoocurrencia(ev.target.value));
+
+  // Las tecnologías de la evolución salen del histórico, que es lo que dibuja.
+  montarSelectorTendencia(await traer("/api/top-tags", "limit=25", false));
+  await Promise.all([pintarSegunAlcance(), pintarPerfiles(), pintarTendencia()]);
+  montarAlcance();
 
   // Al abrir un enlace con #seccion, el navegador saltó antes de que los paneles
   // tuvieran su alto definitivo: se repite el salto ya con todo pintado.
@@ -884,10 +978,12 @@ async function iniciar() {
   });
 }
 
-iniciar().catch((err) => {
+function mostrarError(err) {
   console.error(err);
   document.querySelector("main").insertAdjacentHTML(
     "afterbegin",
     `<div class="aviso aviso--serio"><strong>Error cargando los datos.</strong> ${err.message}</div>`
   );
-});
+}
+
+iniciar().catch(mostrarError);

@@ -118,6 +118,17 @@ def test_las_vencidas_no_cuentan_como_activas(cliente):
     resumen = cliente.get("/api/resumen").json()
     assert (resumen["activas"], resumen["ofertas"]) == (1, 3)
     assert [j["id"] for j in cliente.get("/api/jobs?solo_activas=1").json()["items"]] == [ids[0]]
+    # El selector de la página llega a todos los paneles, no solo a la lista.
+    assert cliente.get("/api/resumen?solo_activas=1").json()["ofertas"] == 1
+    assert cliente.get("/api/resumen?solo_activas=1").json()["vistas"] == 3
+    assert cliente.get("/api/brechas?solo_activas=1").json()["total_ofertas"] == 1
+    assert cliente.get("/api/salarios?solo_activas=1").json()["global"]["n_total"] == 1
+    assert sum(e["ofertas"] for e in cliente.get("/api/empresas?solo_activas=1").json()) == 1
+    for ruta in ("/api/top-tags", "/api/tags-seniority"):
+        assert cliente.get(f"{ruta}?solo_activas=1").json() != cliente.get(ruta).json()
+    # La evolución no: con solo activas, las fechas viejas saldrían vacías.
+    assert cliente.get("/api/tendencia?solo_activas=1").json() == cliente.get("/api/tendencia").json()
+
     assert {j["id"]: j["activa"] for j in cliente.get("/api/jobs").json()["items"]} == {
         i: i == ids[0] for i in ids
     }

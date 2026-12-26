@@ -71,6 +71,8 @@ def test_trae_todo_lo_que_pide_la_pagina(pagina):
     top = [t["slug"] for t in r["/api/top-tags?limit=25"]]
     assert top and all(f"/api/co-ocurrencia?tag={t}&limit=12" in r for t in top)
     assert f"/api/tendencia?tags={top[0]}" in r
+    activas = [t["slug"] for t in r["/api/top-tags?limit=25&solo_activas=1"]]
+    assert activas and all(f"/api/co-ocurrencia?tag={t}&limit=12&solo_activas=1" in r for t in activas)
     assert r["/api/jobs?limit=50&offset=0"]["total"] == 3
     assert r["/api/calce?perfil=front&limit=25&offset=0"]["total"] == 3
 

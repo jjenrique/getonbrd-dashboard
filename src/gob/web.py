@@ -195,6 +195,20 @@ def _jobs(filtros: A.Filtros) -> list[A.Job]:
     return A.filtrar(store.jobs, filtros)
 
 
+def _activas(filtros: A.Filtros) -> list[A.Job]:
+    """Las que siguen publicadas: para postular solo sirven esas."""
+    return A.filtrar(A.activas(store.jobs, store.snapshots), filtros)
+
+
+def get_ofertas(solo_activas: bool = False, filtros: A.Filtros = Filtrados) -> list[A.Job]:
+    """Lo que mira cada panel: la oferta vigente o todo el histórico, según el
+    selector de la página. Con los demás filtros ya aplicados."""
+    return _activas(filtros) if solo_activas else _jobs(filtros)
+
+
+Ofertas = Depends(get_ofertas)
+
+
 # -------------------------------------------------------------------- página
 
 
@@ -232,8 +246,7 @@ def health():
 
 
 @app.get("/api/resumen")
-def api_resumen(filtros: A.Filtros = Filtrados):
-    jobs = _jobs(filtros)
+def api_resumen(jobs: list[A.Job] = Ofertas, filtros: A.Filtros = Filtrados):
     r = A.resumen(jobs)
     salario = A.salario_por_tag(jobs)
     return {
@@ -247,17 +260,18 @@ def api_resumen(filtros: A.Filtros = Filtrados):
         "moneda": salario.currency or config.ASSUMED_CURRENCY,
         "total_sin_filtrar": len(store.jobs),
         "activas": len(_activas(filtros)),
+        "vistas": len(_jobs(filtros)),
     }
 
 
 @app.get("/api/top-tags")
-def api_top_tags(limit: int = 25, filtros: A.Filtros = Filtrados):
-    return [asdict(t) | {"solo_texto": t.solo_texto} for t in A.top_tags(_jobs(filtros), limit)]
+def api_top_tags(limit: int = 25, jobs: list[A.Job] = Ofertas):
+    return [asdict(t) | {"solo_texto": t.solo_texto} for t in A.top_tags(jobs, limit)]
 
 
 @app.get("/api/tags-seniority")
-def api_tags_seniority(limit: int = 12, filtros: A.Filtros = Filtrados):
-    matriz = A.tags_por_seniority(_jobs(filtros), limit=limit)
+def api_tags_seniority(limit: int = 12, jobs: list[A.Job] = Ofertas):
+    matriz = A.tags_por_seniority(jobs, limit=limit)
     return {
         "seniorities": [
             {"clave": s, "nombre": SENIORITY_ES.get(s, s)} for s in matriz.seniorities
@@ -270,8 +284,7 @@ def api_tags_seniority(limit: int = 12, filtros: A.Filtros = Filtrados):
 
 
 @app.get("/api/co-ocurrencia")
-def api_co_ocurrencia(tag: str, limit: int = 12, filtros: A.Filtros = Filtrados):
-    jobs = _jobs(filtros)
+def api_co_ocurrencia(tag: str, limit: int = 12, jobs: list[A.Job] = Ofertas):
     return {
         "tag": tag,
         "ofertas_del_tag": sum(1 for j in jobs if tag in j.slugs),
@@ -282,7 +295,7 @@ def api_co_ocurrencia(tag: str, limit: int = 12, filtros: A.Filtros = Filtrados)
 @app.get("/api/tendencia")
 def api_tendencia(tags: str = "", filtros: A.Filtros = Filtrados):
     elegidos = [t.strip() for t in tags.split(",") if t.strip()]
-    jobs = _jobs(filtros)
+    jobs = _jobs(filtros)      # siempre el histórico: con solo activas, el pasado saldría vacío
     if not elegidos:
         elegidos = [t.slug for t in A.top_tags(jobs, 4)]
     series = A.tendencia(jobs, store.snapshots, elegidos)
@@ -301,8 +314,7 @@ def api_tendencia(tags: str = "", filtros: A.Filtros = Filtrados):
 
 
 @app.get("/api/salarios")
-def api_salarios(limit: int = 15, filtros: A.Filtros = Filtrados):
-    jobs = _jobs(filtros)
+def api_salarios(limit: int = 15, jobs: list[A.Job] = Ofertas):
     global_ = A.salario_por_tag(jobs)
     return {
         "moneda": global_.currency or config.ASSUMED_CURRENCY,
@@ -317,16 +329,16 @@ def _salario(s: A.Salario) -> dict[str, Any]:
 
 
 @app.get("/api/empresas")
-def api_empresas(limit: int = 15, filtros: A.Filtros = Filtrados):
+def api_empresas(limit: int = 15, jobs: list[A.Job] = Ofertas):
     return [
         asdict(e) | {"stack": [{"slug": s, "n": n} for s, n in e.stack]}
-        for e in A.empresas_top(_jobs(filtros), limit)
+        for e in A.empresas_top(jobs, limit)
     ]
 
 
 @app.get("/api/brechas")
-def api_brechas(limit: int = 20, filtros: A.Filtros = Filtrados):
-    informe = A.brechas(_jobs(filtros), store.mi_stack, limit=limit)
+def api_brechas(limit: int = 20, jobs: list[A.Job] = Ofertas):
+    informe = A.brechas(jobs, store.mi_stack, limit=limit)
     return {
         "total_ofertas": informe.total_ofertas,
         "cobertura_media": round(informe.cobertura_media),
@@ -335,11 +347,6 @@ def api_brechas(limit: int = 20, filtros: A.Filtros = Filtrados):
         "items": [asdict(b) for b in informe.items],
         "stack_vacio": not informe.stack,
     }
-
-
-def _activas(filtros: A.Filtros) -> list[A.Job]:
-    """Para postular solo sirven las ofertas que siguen publicadas."""
-    return A.filtrar(A.activas(store.jobs, store.snapshots), filtros)
 
 
 def _perfil_json(p: C.Perfil) -> dict[str, Any]:
@@ -439,12 +446,11 @@ def api_jobs(
     limit: int = 200,
     offset: int = 0,
     texto: str | None = None,
-    solo_activas: bool = False,
+    jobs: list[A.Job] = Ofertas,
     filtros: A.Filtros = Filtrados,
 ):
     activas = {j.id for j in _activas(filtros)}
-    jobs = [j for j in A.buscar(_jobs(filtros), texto) if not solo_activas or j.id in activas]
-    jobs.sort(key=lambda j: j.published_at or 0, reverse=True)
+    jobs = sorted(A.buscar(jobs, texto), key=lambda j: j.published_at or 0, reverse=True)
     pagina = jobs[offset : offset + limit]
     return {
         "total": len(jobs),
