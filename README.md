@@ -181,7 +181,9 @@ el nombre no casa con ningún tag. Lo segundo se arregla con un alias.
 
 La versión estática está en **<https://getonbrd-dashboard.visor-libros.workers.dev>**, en Cloudflare
 (plan gratis: los archivos estáticos no tienen costo ni límite de visitas).
-[`publicar.yml`](.github/workflows/publicar.yml) hace todo desde GitHub Actions:
+Lo hacen dos workflows de GitHub Actions: [`ci.yml`](.github/workflows/ci.yml) corre los tests y
+[`publicar.yml`](.github/workflows/publicar.yml) publica, pero antes llama a `ci.yml` y se detiene si
+algún test falla.
 
 | Cuándo | Qué hace |
 |---|---|
@@ -193,8 +195,8 @@ La base de datos no está en el repo y la API no devuelve ofertas viejas, así q
 guarda en un almacén privado de Cloudflare KV (`gob.db.gz`, más una copia por mes). Desde que esto
 corre, **el histórico bueno es el de KV**: la `data/gob.db` local es una copia aparte.
 
-Necesita en GitHub los secretos `CLOUDFLARE_API_TOKEN` (plantilla *Edit Cloudflare Workers*) y
-`CLOUDFLARE_ACCOUNT_ID`, y la variable `SITIO_URL`. GitHub pausa las corridas diarias de un repo
+Necesita en GitHub los secretos `CLOUDFLARE_API_TOKEN` (*Editor* sobre este Worker, más *Workers KV
+Storage* lectura y escritura) y `CLOUDFLARE_ACCOUNT_ID`, y la variable `SITIO_URL`. GitHub pausa las corridas diarias de un repo
 público tras 60 días sin actividad; se reactivan en la pestaña Actions.
 
 Para publicar a mano: `python scripts/exportar_estatico.py --salida dist/web/index.html` y

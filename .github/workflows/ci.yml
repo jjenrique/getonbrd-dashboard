@@ -1,0 +1,35 @@
+# CI: ¿el código funciona? Solo comprueba, nunca publica.
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  # Permite que otro workflow lo llame, como una función (lo hace publicar.yml).
+  workflow_call:
+
+permissions:
+  contents: read
+
+env:
+  PYTHONUTF8: "1"
+
+jobs:
+  tests:
+    name: Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v7
+
+      - name: Instalar Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+
+      - name: Instalar las librerías
+        run: pip install -r requirements.txt
+
+      - name: Correr los tests
+        run: pytest -q
