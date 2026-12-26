@@ -214,6 +214,31 @@ def test_calce_solo_mira_las_ofertas_activas(cliente, tmp_path, api_jobs_fixture
     assert cliente.get("/api/resumen").json()["ofertas"] == 3     # el resto del dashboard no cambia
 
 
+@pytest.mark.parametrize("archivo", ["dashboard.js", "dashboard.css"])
+def test_los_estaticos_se_revalidan(cliente, archivo):
+    """Sin esto, tras actualizar el código el navegador seguía usando el JS viejo."""
+    r = cliente.get(f"/static/{archivo}")
+    assert r.status_code == 200 and r.headers["cache-control"] == "no-cache"
+    # y si no cambió, la revalidación sale barata
+    r2 = cliente.get(f"/static/{archivo}", headers={"If-None-Match": r.headers["etag"]})
+    assert r2.status_code == 304
+
+
+def test_la_pagina_versiona_los_estaticos(cliente, tmp_path, monkeypatch):
+    """Una copia vieja ya guardada en caché no se revalida: la URL tiene que cambiar."""
+    for archivo in ("dashboard.js", "dashboard.css"):
+        (tmp_path / archivo).write_text("v1", encoding="utf-8")
+    monkeypatch.setattr(web.config, "STATIC_DIR", tmp_path)
+
+    antes = cliente.get("/").text
+    assert "/static/dashboard.js?v=" in antes and "/static/dashboard.css?v=" in antes
+    (tmp_path / "dashboard.js").write_text("v2", encoding="utf-8")
+    despues = cliente.get("/").text
+    assert web.url_estatico("dashboard.js") in despues
+    assert web.url_estatico("dashboard.js") not in antes
+    assert web.url_estatico("dashboard.css") in antes   # el que no cambió, igual
+
+
 def test_health(cliente):
     d = cliente.get("/health").json()
     assert d["ok"] and d["jobs"] == 3

@@ -7,7 +7,7 @@
   {% if estatico %}
   <style>{{ estatico.css | safe }}</style>
   {% else %}
-  <link rel="stylesheet" href="/static/dashboard.css">
+  <link rel="stylesheet" href="{{ url_estatico('dashboard.css') }}">
   {% endif %}
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📊</text></svg>">
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
@@ -265,7 +265,7 @@
 <script>{{ estatico.shim | safe }}</script>
 <script>{{ estatico.js | safe }}</script>
 {% else %}
-<script src="/static/dashboard.js"></script>
+<script src="{{ url_estatico('dashboard.js') }}"></script>
 {% endif %}
 </body>
 </html>
