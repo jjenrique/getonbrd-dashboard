@@ -774,10 +774,53 @@ function montarTema() {
   etiquetar();
 }
 
+/* ------------------------------------------------------------- navegación */
+
+/** Marca en la barra la sección que se está mirando. */
+function montarNavegacion() {
+  const nav = $("#navegacion");
+  const enlaces = [...nav.querySelectorAll("a")];
+  const secciones = enlaces.map((a) => $(a.getAttribute("href")));
+  let actual = null;
+
+  const marcar = () => {
+    const linea = nav.getBoundingClientRect().bottom + 24;
+    const arriba = secciones.map((s) => Math.round(s.getBoundingClientRect().top));
+    const alFinal = innerHeight + scrollY >= document.documentElement.scrollHeight - 2;
+
+    // Las últimas secciones no alcanzan a subir hasta la barra: al final de la
+    // página vale cualquiera de las que se ven. Y dos paneles en la misma fila
+    // empatan. En ambos casos manda la que se eligió con un clic.
+    const pasadas = arriba.filter((y) => y <= linea);
+    const tope = pasadas.length ? Math.max(...pasadas) : arriba[0];
+    const candidatas = enlaces.filter((_, i) => arriba[i] === tope || (alFinal && arriba[i] > tope));
+    const elegida = candidatas.find((a) => a.hash === location.hash)
+      || candidatas[alFinal ? candidatas.length - 1 : 0];
+
+    if (elegida === actual) return;
+    actual = elegida;
+    enlaces.forEach((a) => (a === elegida ? a.setAttribute("aria-current", "true") : a.removeAttribute("aria-current")));
+    // En el teléfono la barra no cabe entera: se corre para mostrar la marcada.
+    nav.scrollLeft = elegida.offsetLeft - (nav.clientWidth - elegida.offsetWidth) / 2;
+  };
+
+  let pendiente = false;
+  const pedir = () => {
+    if (pendiente) return;
+    pendiente = true;
+    requestAnimationFrame(() => { pendiente = false; marcar(); });
+  };
+  addEventListener("scroll", pedir, { passive: true });
+  addEventListener("resize", pedir);
+  addEventListener("hashchange", pedir);
+  marcar();
+}
+
 /* --------------------------------------------------------------- arranque */
 
 async function iniciar() {
   montarTema();
+  montarNavegacion();
   const resumen = await pintarKpis();
   if (!resumen.ofertas) {
     document.querySelectorAll(".lienzo").forEach((c) => {
@@ -799,6 +842,12 @@ async function iniciar() {
     pintarEmpresas(),
     pintarOfertas(),
   ]);
+
+  // Al abrir un enlace con #seccion, el navegador saltó antes de que los paneles
+  // tuvieran su alto definitivo: se repite el salto ya con todo pintado.
+  if (location.hash.length > 1) {
+    document.getElementById(location.hash.slice(1))?.scrollIntoView({ behavior: "instant" });
+  }
 
   $("#mas-ofertas").addEventListener("click", () => {
     offsetOfertas += PASO_OFERTAS;

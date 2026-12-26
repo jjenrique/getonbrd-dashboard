@@ -9,6 +9,7 @@ intentara, reventaría en el acto.
 from __future__ import annotations
 
 import json
+import re
 
 import pytest
 from fastapi.testclient import TestClient
@@ -84,6 +85,18 @@ def test_la_pagina_se_renderiza(cliente):
     assert r.status_code == 200
     assert "Demanda técnica" in r.text
     assert "dashboard.js" in r.text
+
+
+def test_la_barra_de_navegacion_lleva_a_secciones_que_existen(cliente):
+    """Un enlace a un id que no está no da error: simplemente no hace nada."""
+    html = cliente.get("/").text
+    nav = re.search(r'<nav class="navegacion".*?</nav>', html, re.S).group()
+    destinos = re.findall(r'href="#([^"]+)"', nav)
+    assert len(destinos) == 10
+    assert [d for d in destinos if html.count(f'id="{d}"') != 1] == []
+    # y ninguna tarjeta queda fuera de la barra
+    assert set(re.findall(r'<section class="tarjeta[^>]*id="([^"]+)"', html)) <= set(destinos)
+    assert html.count('<section class="tarjeta') == 9
 
 
 def test_resumen(cliente):

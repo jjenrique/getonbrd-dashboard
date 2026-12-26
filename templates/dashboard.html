@@ -41,6 +41,19 @@
   <button type="button" id="conmutador-tema" class="boton-fantasma" aria-pressed="false">Tema</button>
 </header>
 
+<nav class="navegacion" id="navegacion" aria-label="Secciones de la página">
+  <a href="#kpis">Resumen</a>
+  <a href="#seccion-calce">Para ti</a>
+  <a href="#seccion-tecnologias">Tecnologías</a>
+  <a href="#seccion-seniority">Seniority</a>
+  <a href="#seccion-evolucion">Evolución</a>
+  <a href="#seccion-combinaciones">Combinaciones</a>
+  <a href="#seccion-sueldos">Sueldos</a>
+  <a href="#seccion-brechas">Brechas</a>
+  <a href="#seccion-empresas">Empresas</a>
+  <a href="#seccion-ofertas">Ofertas</a>
+</nav>
+
 {% if not estado.jobs %}
 <div class="aviso aviso--serio">
   <strong>No hay datos todavía.</strong>
@@ -148,7 +161,7 @@
     </details>
   </section>
 
-  <section class="tarjeta tarjeta--ancha">
+  <section class="tarjeta tarjeta--ancha" id="seccion-tecnologias">
     <header class="tarjeta__cabecera">
       <div>
         <h2>Tecnologías más demandadas</h2>
@@ -161,7 +174,7 @@
     <details class="tabla-alterna"><summary>Ver como tabla</summary><div id="tabla-top"></div></details>
   </section>
 
-  <section class="tarjeta tarjeta--ancha">
+  <section class="tarjeta tarjeta--ancha" id="seccion-seniority">
     <header class="tarjeta__cabecera">
       <div>
         <h2>Reparto por seniority</h2>
@@ -173,7 +186,7 @@
     <details class="tabla-alterna"><summary>Ver como tabla</summary><div id="tabla-seniority"></div></details>
   </section>
 
-  <section class="tarjeta tarjeta--ancha">
+  <section class="tarjeta tarjeta--ancha" id="seccion-evolucion">
     <header class="tarjeta__cabecera">
       <div>
         <h2>Evolución entre snapshots</h2>
@@ -188,7 +201,7 @@
     <details class="tabla-alterna"><summary>Ver como tabla</summary><div id="tabla-tendencia"></div></details>
   </section>
 
-  <section class="tarjeta">
+  <section class="tarjeta" id="seccion-combinaciones">
     <header class="tarjeta__cabecera">
       <div>
         <h2>Aparecen junto a <select id="selector-coocurrencia" aria-label="Tecnología base"></select></h2>
@@ -200,7 +213,7 @@
     <details class="tabla-alterna"><summary>Ver como tabla</summary><div id="tabla-coocurrencia"></div></details>
   </section>
 
-  <section class="tarjeta">
+  <section class="tarjeta" id="seccion-sueldos">
     <header class="tarjeta__cabecera">
       <div>
         <h2>Sueldos por tecnología</h2>
@@ -211,7 +224,7 @@
     <details class="tabla-alterna"><summary>Ver como tabla</summary><div id="tabla-salarios"></div></details>
   </section>
 
-  <section class="tarjeta tarjeta--ancha">
+  <section class="tarjeta tarjeta--ancha" id="seccion-brechas">
     <header class="tarjeta__cabecera">
       <div>
         <h2>Mis brechas</h2>
@@ -225,7 +238,7 @@
     <div id="panel-brechas"></div>
   </section>
 
-  <section class="tarjeta tarjeta--ancha">
+  <section class="tarjeta tarjeta--ancha" id="seccion-empresas">
     <header class="tarjeta__cabecera">
       <div>
         <h2>Empresas que más publican</h2>
@@ -235,7 +248,7 @@
     <div id="tabla-empresas"></div>
   </section>
 
-  <section class="tarjeta tarjeta--ancha">
+  <section class="tarjeta tarjeta--ancha" id="seccion-ofertas">
     <header class="tarjeta__cabecera">
       <div>
         <h2>Ofertas</h2>
