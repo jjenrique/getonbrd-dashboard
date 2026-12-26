@@ -137,19 +137,34 @@ code {
 
 /* Fija arriba y de borde a borde: el margen negativo deshace el padding del
    body. En pantallas angostas se desplaza hacia el lado en vez de partirse. */
-.navegacion {
+.barra {
   position: sticky;
   top: 0;
   z-index: 5;
   display: flex;
-  gap: 4px;
-  overflow-x: auto;
-  scrollbar-width: none;
+  align-items: center;
+  gap: 12px;
   margin: 0 calc(-1 * clamp(12px, 3vw, 32px)) 18px;
   padding: 8px clamp(12px, 3vw, 32px);
   background: var(--plano);
   border-bottom: 1px solid var(--rejilla);
 }
+
+.navegacion {
+  position: relative;          /* offsetLeft de los enlaces se mide desde aquí */
+  display: flex;
+  gap: 4px;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.alcance { display: flex; flex: none; border: 1px solid var(--eje); border-radius: 6px; overflow: hidden; }
+.alcance button { background: transparent; color: var(--tinta-2); border: 0; border-radius: 0; padding: 5px 10px; }
+.alcance button[aria-pressed="true"] { background: var(--serie-1); color: #fff; }
+.alcance button:focus-visible { outline: 2px solid var(--tinta); outline-offset: -3px; }
+
 .navegacion::-webkit-scrollbar { display: none; }
 
 .navegacion a {
@@ -223,8 +238,6 @@ code {
 .filtros--lista { background: none; border: 0; padding: 0; }
 .filtros .filtros__buscar { flex: 1 1 240px; }
 .filtros__buscar input { max-width: none; width: 100%; }
-.filtros .filtros__casilla { flex-direction: row; align-items: center; gap: 6px; font-size: 0.875rem; padding: 7px 0; }
-.filtros__casilla input { min-width: 0; margin: 0; }
 
 button, .boton-fantasma {
   font: inherit;
@@ -296,6 +309,9 @@ button:hover { filter: brightness(1.08); }
 }
 
 .lienzo { position: relative; width: 100%; }
+.lienzo > .vacio { display: none; }
+.sin-ofertas .lienzo > .vacio { display: block; }
+.sin-ofertas .lienzo > canvas { visibility: hidden; position: absolute; }
 .lienzo--alto  { height: 620px; }
 .lienzo--medio { height: 340px; }
 

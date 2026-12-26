@@ -40,16 +40,23 @@ PASO_OFERTAS = 50          # PASO_OFERTAS en dashboard.js
 PASO_CALCE = 25            # PASO_CALCE
 TOP_TAGS = 25              # pintarTop
 CANDIDATOS_TENDENCIA = 14  # montarSelectorTendencia
-FIJAS = (
+# Las que cambian con el selector "Activas / Todas": van en las dos versiones.
+CON_ALCANCE = (
     "/api/resumen",
     f"/api/top-tags?limit={TOP_TAGS}",
     "/api/tags-seniority?limit=12",
-    "/api/tendencia",
     "/api/salarios?limit=15",
     "/api/brechas?limit=20",
     "/api/empresas?limit=15",
-    "/api/perfiles",
 )
+
+
+def solo_activas(url: str) -> str:
+    """La misma petición, como la arma traer() en dashboard.js con "Activas"."""
+    return f"{url}{'&' if '?' in url else '?'}solo_activas=1"
+
+
+FIJAS = (*CON_ALCANCE, *map(solo_activas, CON_ALCANCE), "/api/tendencia", "/api/perfiles")
 
 
 def respuestas(cliente: TestClient) -> dict[str, object]:
@@ -65,9 +72,12 @@ def respuestas(cliente: TestClient) -> dict[str, object]:
     for url in FIJAS:
         pedir(url)
 
-    top = [t["slug"] for t in r[f"/api/top-tags?limit={TOP_TAGS}"]]
+    url_top = f"/api/top-tags?limit={TOP_TAGS}"
+    top = [t["slug"] for t in r[url_top]]
     for slug in top:
         pedir(f"/api/co-ocurrencia?tag={quote(slug, safe='')}&limit=12")
+    for t in r[solo_activas(url_top)]:
+        pedir(solo_activas(f"/api/co-ocurrencia?tag={quote(t['slug'], safe='')}&limit=12"))
     for slug in top[:CANDIDATOS_TENDENCIA]:
         pedir(f"/api/tendencia?tags={quote(slug, safe='')}")
 

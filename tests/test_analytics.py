@@ -14,6 +14,8 @@ la salida del código. El reparto de tags de la fixture es:
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import pytest
 
 from gob.analytics import (
@@ -217,6 +219,18 @@ def test_tendencia_ordena_por_fecha_no_por_id(jobs_fixture, snapshots_fixture):
     desordenados = [snapshots_fixture[2], snapshots_fixture[0], snapshots_fixture[1]]
     [t] = tendencia(jobs_fixture, desordenados, ["python"])
     assert [p.snapshot_id for p in t.puntos] == [1, 2, 3]
+
+
+def test_tendencia_deja_un_punto_por_dia(jobs_fixture, snapshots_fixture):
+    """Dos corridas el mismo día: vale la última, y no cuentan como evolución."""
+    ultima = max(snapshots_fixture, key=lambda s: s.run_at)
+    repetida = replace(ultima, id=99, run_at=ultima.run_at[:10] + "T23:59:59+00:00", job_ids=frozenset())
+    [antes] = tendencia(jobs_fixture, snapshots_fixture, ["python"])
+    [t] = tendencia(jobs_fixture, [*snapshots_fixture, repetida], ["python"])
+    assert len(t.puntos) == len(antes.puntos)
+    assert (t.puntos[-1].snapshot_id, t.puntos[-1].ofertas) == (99, 0)
+    [un_dia] = tendencia(jobs_fixture, [ultima, repetida], ["python"])
+    assert un_dia.historico_insuficiente
 
 
 def test_tendencia_avisa_cuando_no_hay_historico(jobs_fixture, snapshots_fixture):

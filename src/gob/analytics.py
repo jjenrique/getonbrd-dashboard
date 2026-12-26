@@ -334,7 +334,7 @@ class PuntoTendencia:
 class Tendencia:
     slug: str
     puntos: tuple[PuntoTendencia, ...]
-    #: Con menos de dos snapshots no hay evolución que enseñar. La UI tiene que
+    #: Con menos de dos días de lecturas no hay evolución que enseñar. La UI tiene que
     #: decirlo en vez de pintar una línea plana que parece un dato.
     historico_insuficiente: bool
 
@@ -350,13 +350,17 @@ def tendencia(
     snapshots: Sequence[Snapshot],
     tags: Iterable[str],
 ) -> list[Tendencia]:
-    """Evolución del nº de ofertas por tag, snapshot a snapshot.
+    """Evolución del nº de ofertas por tag, con un punto por día (UTC).
+
+    Si un día tuvo varias corridas vale la última: dos lecturas separadas por
+    minutos no son evolución.
 
     Ojo con la interpretación: la API solo devuelve ofertas activas, así que el
     histórico empieza en la primera corrida de la ingesta. No hay retroactividad.
     """
     por_id = {j.id: j for j in jobs}
-    ordenados = sorted(snapshots, key=lambda s: (s.run_at, s.id))
+    por_dia = {s.run_at[:10]: s for s in sorted(snapshots, key=lambda s: (s.run_at, s.id))}
+    ordenados = list(por_dia.values())
     insuficiente = len(ordenados) < 2
 
     resultado = []
