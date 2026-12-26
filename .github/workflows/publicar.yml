@@ -1,9 +1,8 @@
-name: Tests y publicación
+# CD y tarea diaria: pone la página en línea, solo si el CI pasa.
+name: Publicar
 
 on:
   push:
-    branches: [main]
-  pull_request:
     branches: [main]
   # Datos nuevos una vez al día (09:17 UTC, de madrugada en Chile).
   schedule:
@@ -18,24 +17,16 @@ env:
   PYTHONUTF8: "1"
 
 jobs:
-  tests:
-    name: Tests
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.13"
-          cache: pip
-      - run: pip install -r requirements.txt
-      - run: pytest -q
+  # Corre ci.yml entero. `needs` no ve jobs de otros archivos: por eso se llama desde aquí.
+  ci:
+    name: CI
+    uses: ./.github/workflows/ci.yml
 
   publicar:
     name: Publicar en Cloudflare
-    needs: tests
-    # Las pull requests solo corren los tests.
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: ci
+    # El botón manual permite elegir otra rama: solo se publica desde main.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     # De a una: dos corridas a la vez se pisarían el histórico guardado en KV.
@@ -48,15 +39,22 @@ jobs:
       KV_ID: 06320cc370d749fcb27cf4069ba4b35b
       SITIO: ${{ vars.SITIO_URL }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - name: Descargar el código
+        uses: actions/checkout@v7
+
+      - name: Instalar Python
+        uses: actions/setup-python@v7
         with:
           python-version: "3.13"
           cache: pip
-      - uses: actions/setup-node@v7
+
+      - name: Instalar Node (lo usa Wrangler)
+        uses: actions/setup-node@v7
         with:
           node-version: 22
-      - run: pip install -r requirements.txt && pip install --no-deps -e .
+
+      - name: Instalar las librerías
+        run: pip install -r requirements.txt && pip install --no-deps -e .
 
       # La API solo devuelve ofertas activas: el histórico vive en esta BD y no
       # se puede reconstruir. Si no se recupera, la corrida para aquí en vez de
