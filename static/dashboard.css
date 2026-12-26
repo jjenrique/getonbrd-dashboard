@@ -133,6 +133,48 @@ code {
   padding: 28px 0 18px;
 }
 
+/* ------------------------------------------------------------- navegación */
+
+/* Fija arriba y de borde a borde: el margen negativo deshace el padding del
+   body. En pantallas angostas se desplaza hacia el lado en vez de partirse. */
+.navegacion {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  margin: 0 calc(-1 * clamp(12px, 3vw, 32px)) 18px;
+  padding: 8px clamp(12px, 3vw, 32px);
+  background: var(--plano);
+  border-bottom: 1px solid var(--rejilla);
+}
+.navegacion::-webkit-scrollbar { display: none; }
+
+.navegacion a {
+  flex: none;
+  padding: 6px 10px;
+  border-radius: 6px;
+  font-size: 0.875rem;
+  color: var(--tinta-2);
+  text-decoration: none;
+}
+.navegacion a:hover { color: var(--tinta); background: var(--superficie); }
+.navegacion a:focus-visible { outline: 2px solid var(--serie-1); outline-offset: -2px; }
+.navegacion a[aria-current] {
+  color: var(--tinta);
+  background: var(--superficie);
+  box-shadow: inset 0 -2px 0 var(--serie-1);
+}
+
+/* Que el título de la sección no quede tapado por la barra al saltar. */
+.kpis, .tarjeta { scroll-margin-top: 64px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  html { scroll-behavior: smooth; }
+}
+
 .aviso {
   border: 1px solid var(--borde);
   border-left: 3px solid var(--serio);

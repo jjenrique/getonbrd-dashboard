@@ -205,7 +205,7 @@ Para publicar a mano: `python scripts/exportar_estatico.py --salida dist/web/ind
 ## Tests
 
 ```bash
-pytest -q          # 243 tests, ~3 s
+pytest -q          # 244 tests, ~3 s
 ```
 
 Con fixtures fijas y **sin salir a internet**: `tests/conftest.py` bloquea la resolución de nombres
