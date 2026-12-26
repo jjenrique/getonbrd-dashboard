@@ -1,0 +1,103 @@
+name: Tests y publicación
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  # Datos nuevos una vez al día (09:17 UTC, de madrugada en Chile).
+  schedule:
+    - cron: "17 9 * * *"
+  # Lanzarlo a mano desde la pestaña Actions: también descarga datos nuevos.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  PYTHONUTF8: "1"
+
+jobs:
+  tests:
+    name: Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: pytest -q
+
+  publicar:
+    name: Publicar en Cloudflare
+    needs: tests
+    # Las pull requests solo corren los tests.
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # De a una: dos corridas a la vez se pisarían el histórico guardado en KV.
+    concurrency:
+      group: publicar
+      cancel-in-progress: false
+    env:
+      WRANGLER: npx --yes wrangler@4.172.1
+      # Identificador del almacén, no es un secreto: sin el token no abre nada.
+      KV_ID: 06320cc370d749fcb27cf4069ba4b35b
+      SITIO: ${{ vars.SITIO_URL }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: pip install -r requirements.txt && pip install --no-deps -e .
+
+      # La API solo devuelve ofertas activas: el histórico vive en esta BD y no
+      # se puede reconstruir. Si no se recupera, la corrida para aquí en vez de
+      # empezar de cero y guardar encima.
+      - name: Recuperar la base de datos
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          $WRANGLER kv key get gob.db.gz --namespace-id "$KV_ID" --remote > gob.db.gz
+          gunzip -c gob.db.gz > data/gob.db
+          python -c "import sqlite3; r = sqlite3.connect('data/gob.db').execute('PRAGMA quick_check').fetchone()[0]; assert r == 'ok', r"
+
+      # Un push solo cambia código: se publica con los datos que ya hay.
+      - name: Descargar ofertas nuevas
+        if: github.event_name != 'push'
+        run: python -m gob.ingest --full
+
+      - name: Generar la página
+        run: python scripts/exportar_estatico.py --salida dist/web/index.html
+
+      # Se guarda también una copia por mes, por si una corrida estropea la BD.
+      - name: Guardar la base de datos
+        if: github.event_name != 'push'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          gzip -9 -c data/gob.db > gob.db.gz
+          ls -l gob.db.gz   # KV admite hasta 25 MiB por archivo
+          for clave in gob.db.gz "gob-$(date -u +%Y-%m).db.gz"; do
+            $WRANGLER kv key put "$clave" --path gob.db.gz --namespace-id "$KV_ID" --remote
+          done
+
+      - name: Desplegar
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: $WRANGLER deploy
+
+      - name: Comprobar que el sitio responde
+        run: |
+          curl -fsS --retry 5 --retry-delay 5 --retry-all-errors "$SITIO" -o pagina.html
+          grep -q GOB_ESTATICO pagina.html

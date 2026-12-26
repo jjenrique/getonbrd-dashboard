@@ -51,8 +51,8 @@
 {% if estatico %}
 <div class="aviso aviso--estatico">
   <strong>Versión estática</strong>, generada el {{ estatico.generado }} UTC con los datos de la última
-  ingesta. No tiene filtros: todas las cifras son sin filtrar. Para filtrar o ver datos más nuevos,
-  vuelve a correr la ingesta y <code>python scripts/exportar_estatico.py</code>, o usa el dashboard en vivo.
+  ingesta. No tiene filtros: todas las cifras son sin filtrar. El dashboard con filtros se corre en local:
+  <a href="https://github.com/jjenrique/getonbrd-dashboard" target="_blank" rel="noopener">código e instrucciones</a>.
 </div>
 {% else %}
 <form class="filtros" method="get" action="/">
