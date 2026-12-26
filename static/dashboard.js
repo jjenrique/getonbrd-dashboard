@@ -122,14 +122,15 @@ async function pintarKpis() {
   const d = await traer("/api/resumen");
   const filtrado = d.ofertas !== d.total_sin_filtrar;
   const tarjetas = [
-    { valor: num(d.ofertas), etiqueta: "ofertas", nota: filtrado ? `de ${num(d.total_sin_filtrar)} sin filtrar` : "todas las activas" },
+    // La BD guarda también las vencidas: sin separarlas, el histórico se lee como oferta vigente.
+    { valor: num(d.activas), etiqueta: "ofertas activas", nota: `de ${num(d.ofertas)} vistas ${filtrado ? "con estos filtros" : "desde el inicio"}` },
     { valor: num(d.empresas), etiqueta: "empresas" },
     { valor: num(d.tags), etiqueta: "tecnologías distintas" },
-    { valor: pct(d.ofertas ? (100 * d.remotas) / d.ofertas : 0), etiqueta: "remotas", nota: `${num(d.remotas)} ofertas` },
+    { valor: pct(d.ofertas ? (100 * d.remotas) / d.ofertas : 0), etiqueta: "remotas", nota: `${num(d.remotas)} de ${num(d.ofertas)} vistas` },
     {
       valor: d.mediana_salario ? num(d.mediana_salario) : "—",
       etiqueta: `mediana ${d.moneda}/mes`,
-      nota: `solo ${d.pct_con_salario}% publica sueldo (${num(d.con_salario)})`,
+      nota: `solo ${d.pct_con_salario}% publica sueldo (${num(d.con_salario)} de ${num(d.ofertas)})`,
     },
   ];
   $("#kpis").innerHTML = tarjetas
@@ -570,7 +571,7 @@ const PASO_OFERTAS = 50;
 let filasOfertas = [];
 
 const COLUMNAS_OFERTAS = [
-  { titulo: "Oferta", valor: (j) => `<a href="${esc(j.url)}" target="_blank" rel="noopener">${esc(j.title)}</a>` },
+  { titulo: "Oferta", valor: (j) => `<a href="${esc(j.url)}" target="_blank" rel="noopener">${esc(j.title)}</a>${j.activa ? "" : ' <span class="marca-fuera" title="No apareció en la última ingesta">vencida</span>'}` },
   { titulo: "Empresa", valor: (j) => esc(j.empresa) || "—" },
   { titulo: "Seniority", valor: (j) => esc(j.seniority) || "—" },
   { titulo: "Modalidad", valor: (j) => esc(j.remote_modality) || "—" },
@@ -584,8 +585,31 @@ const COLUMNAS_OFERTAS = [
   { titulo: "Tecnologías", valor: (j) => `<span class="tags-oferta">${j.tags.slice(0, 8).map(esc).join(", ")}</span>` },
 ];
 
+/** Lo elegido en los filtros de la lista, sin los campos vacíos. */
+function filtrosOfertas() {
+  const datos = new FormData($("#filtros-ofertas"));
+  return new URLSearchParams([...datos].filter(([, v]) => v.trim())).toString();
+}
+
+function montarFiltrosOfertas() {
+  const form = $("#filtros-ofertas");
+  const aplicar = () => { offsetOfertas = 0; pintarOfertas(); };
+  let espera = null;
+  form.addEventListener("input", () => {
+    clearTimeout(espera);
+    espera = setTimeout(aplicar, 200);     // no redibujar con cada tecla
+  });
+  form.addEventListener("submit", (e) => e.preventDefault());
+  form.addEventListener("reset", () => setTimeout(aplicar));   // el form se vacía después del evento
+}
+
+let pedidoOfertas = 0;
+
 async function pintarOfertas(acumular = false) {
-  const d = await traer("/api/jobs", `limit=${PASO_OFERTAS}&offset=${offsetOfertas}`);
+  const pedido = ++pedidoOfertas;
+  const extra = [filtrosOfertas(), `limit=${PASO_OFERTAS}&offset=${offsetOfertas}`].filter(Boolean).join("&");
+  const d = await traer("/api/jobs", extra);
+  if (pedido !== pedidoOfertas) return;    // llegó tarde: ya se pidió otra cosa
   filasOfertas = acumular ? filasOfertas.concat(d.items) : d.items;
   tabla($("#tabla-ofertas"), COLUMNAS_OFERTAS, filasOfertas);
   $("#nota-ofertas").textContent = `${num(filasOfertas.length)} de ${num(d.total)} con los filtros actuales, de la más reciente a la más antigua.`;
@@ -849,6 +873,7 @@ async function iniciar() {
     document.getElementById(location.hash.slice(1))?.scrollIntoView({ behavior: "instant" });
   }
 
+  montarFiltrosOfertas();
   $("#mas-ofertas").addEventListener("click", () => {
     offsetOfertas += PASO_OFERTAS;
     pintarOfertas(true);

@@ -10,6 +10,7 @@ agregar en Python (legible y testeable) antes que repartir la lógica en SQL.
 
 from __future__ import annotations
 
+import unicodedata
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field, replace
 from typing import Iterable, Sequence
@@ -125,6 +126,28 @@ def _pasa(job: Job, f: Filtros) -> bool:
     if f.hasta is not None and (job.published_at is None or job.published_at > f.hasta):
         return False
     return True
+
+
+def _plano(texto: str) -> str:
+    """Minúsculas y sin tildes, para que "analisis" encuentre "Análisis"."""
+    descompuesto = unicodedata.normalize("NFD", texto.lower())
+    return "".join(c for c in descompuesto if not "\u0300" <= c <= "\u036f")
+
+
+def buscar(jobs: Sequence[Job], texto: str | None) -> list[Job]:
+    """Las ofertas que tienen todas las palabras en el título, la empresa o los tags.
+
+    static/estatico.js repite esta regla para la versión sin servidor;
+    tests/test_exportar.py compara las dos."""
+    palabras = _plano(texto or "").split()
+    if not palabras:
+        return list(jobs)
+
+    def contiene(j: Job) -> bool:
+        pajar = _plano(" ".join([j.title, j.company_name or "", *(t.slug for t in j.tags)]))
+        return all(p in pajar for p in palabras)
+
+    return [j for j in jobs if contiene(j)]
 
 
 # ------------------------------------------------------------------ top tags

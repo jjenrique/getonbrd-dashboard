@@ -219,6 +219,13 @@ code {
 
 .filtros__acciones { display: flex; gap: 8px; margin-left: auto; }
 
+/* Dentro de la tarjeta de ofertas: sin caja propia, ya la pone la tarjeta. */
+.filtros--lista { background: none; border: 0; padding: 0; }
+.filtros .filtros__buscar { flex: 1 1 240px; }
+.filtros__buscar input { max-width: none; width: 100%; }
+.filtros .filtros__casilla { flex-direction: row; align-items: center; gap: 6px; font-size: 0.875rem; padding: 7px 0; }
+.filtros__casilla input { min-width: 0; margin: 0; }
+
 button, .boton-fantasma {
   font: inherit;
   font-size: 0.875rem;
