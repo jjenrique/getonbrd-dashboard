@@ -177,10 +177,33 @@ Con el stack y los perfiles de ejemplo, en nov-2026 salían 31 ofertas con buen 
 Si algo de tu stack aparece en "sin demanda aquí", suele ser una de dos: el mercado no lo pide, o
 el nombre no casa con ningún tag. Lo segundo se arregla con un alias.
 
+## Publicación
+
+La versión estática está en **<https://getonbrd-dashboard.visor-libros.workers.dev>**, en Cloudflare
+(plan gratis: los archivos estáticos no tienen costo ni límite de visitas).
+[`publicar.yml`](.github/workflows/publicar.yml) hace todo desde GitHub Actions:
+
+| Cuándo | Qué hace |
+|---|---|
+| Pull request | solo los tests |
+| Push a `main` | tests y publica con los datos que ya hay |
+| Cada día, 09:17 UTC, o a mano desde Actions | tests, descarga ofertas nuevas y publica |
+
+La base de datos no está en el repo y la API no devuelve ofertas viejas, así que el histórico se
+guarda en un almacén privado de Cloudflare KV (`gob.db.gz`, más una copia por mes). Desde que esto
+corre, **el histórico bueno es el de KV**: la `data/gob.db` local es una copia aparte.
+
+Necesita en GitHub los secretos `CLOUDFLARE_API_TOKEN` (plantilla *Edit Cloudflare Workers*) y
+`CLOUDFLARE_ACCOUNT_ID`, y la variable `SITIO_URL`. GitHub pausa las corridas diarias de un repo
+público tras 60 días sin actividad; se reactivan en la pestaña Actions.
+
+Para publicar a mano: `python scripts/exportar_estatico.py --salida dist/web/index.html` y
+`npx wrangler deploy`.
+
 ## Tests
 
 ```bash
-pytest -q          # 240 tests, ~3 s
+pytest -q          # 243 tests, ~3 s
 ```
 
 Con fixtures fijas y **sin salir a internet**: `tests/conftest.py` bloquea la resolución de nombres

@@ -1,0 +1,13 @@
+// Publicación en Cloudflare: solo archivos, sin código en el servidor.
+// Las peticiones a archivos estáticos son gratis y sin límite en el plan Free.
+{
+  "$schema": "https://unpkg.com/wrangler/config-schema.json",
+  "name": "getonbrd-dashboard",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": {
+    // Lo genera: python scripts/exportar_estatico.py --salida dist/web/index.html
+    "directory": "./dist/web"
+  }
+}

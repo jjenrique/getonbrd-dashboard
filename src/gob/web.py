@@ -12,6 +12,7 @@ Las agregaciones viven en `analytics.py`; aquí solo se traduce querystring →
 
 from __future__ import annotations
 
+import hashlib
 from dataclasses import asdict
 from datetime import datetime, timezone
 from pathlib import Path
@@ -30,8 +31,45 @@ from .normalize import load_aliases, load_my_stack
 from .perfiles import load_perfiles
 
 app = FastAPI(title="Demanda técnica · Get on Board", docs_url="/docs")
-app.mount("/static", StaticFiles(directory=config.STATIC_DIR), name="static")
+
+
+class EstaticosSinCacheVieja(StaticFiles):
+    """CSS y JS con `Cache-Control: no-cache`: el navegador los puede guardar,
+    pero pregunta antes de usarlos (y si no cambiaron recibe un 304 vacío).
+
+    Sin esa cabecera, el navegador aplica caché heurística: da por vigente el
+    archivo un 10% del tiempo desde su Last-Modified. Un dashboard.js que no
+    cambió en tres meses quedaba "fresco" diez días, y tras actualizar el
+    código la página nueva corría con el JS viejo: la sección "Ofertas para
+    ti" aparecía vacía en vivo y completa en la versión estática.
+
+    `no-cache` no alcanza a una copia que el navegador ya guardó antes con
+    caché heurística; para esa está `url_estatico`, que cambia la URL.
+    """
+
+    def file_response(self, *args, **kwargs):
+        respuesta = super().file_response(*args, **kwargs)
+        respuesta.headers["Cache-Control"] = "no-cache"
+        return respuesta
+
+
+app.mount("/static", EstaticosSinCacheVieja(directory=config.STATIC_DIR), name="static")
 templates = Jinja2Templates(directory=str(config.TEMPLATES_DIR))
+
+
+def url_estatico(nombre: str) -> str:
+    """`/static/<nombre>?v=<hash del contenido>`: si el archivo cambia, cambia
+    la URL y el navegador no puede servir una copia vieja de la caché, por
+    fresca que la crea. Se calcula en cada render: son dos archivos chicos."""
+    ruta = config.STATIC_DIR / nombre
+    try:
+        version = hashlib.sha256(ruta.read_bytes()).hexdigest()[:12]
+    except FileNotFoundError:
+        return f"/static/{nombre}"
+    return f"/static/{nombre}?v={version}"
+
+
+templates.env.globals["url_estatico"] = url_estatico
 
 SENIORITY_ES = {
     "no_experience": "Sin experiencia",

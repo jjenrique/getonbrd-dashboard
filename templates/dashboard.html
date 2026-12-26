@@ -7,7 +7,7 @@
   {% if estatico %}
   <style>{{ estatico.css | safe }}</style>
   {% else %}
-  <link rel="stylesheet" href="/static/dashboard.css">
+  <link rel="stylesheet" href="{{ url_estatico('dashboard.css') }}">
   {% endif %}
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📊</text></svg>">
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
@@ -51,8 +51,8 @@
 {% if estatico %}
 <div class="aviso aviso--estatico">
   <strong>Versión estática</strong>, generada el {{ estatico.generado }} UTC con los datos de la última
-  ingesta. No tiene filtros: todas las cifras son sin filtrar. Para filtrar o ver datos más nuevos,
-  vuelve a correr la ingesta y <code>python scripts/exportar_estatico.py</code>, o usa el dashboard en vivo.
+  ingesta. No tiene filtros: todas las cifras son sin filtrar. El dashboard con filtros se corre en local:
+  <a href="https://github.com/jjenrique/getonbrd-dashboard" target="_blank" rel="noopener">código e instrucciones</a>.
 </div>
 {% else %}
 <form class="filtros" method="get" action="/">
@@ -265,7 +265,7 @@
 <script>{{ estatico.shim | safe }}</script>
 <script>{{ estatico.js | safe }}</script>
 {% else %}
-<script src="/static/dashboard.js"></script>
+<script src="{{ url_estatico('dashboard.js') }}"></script>
 {% endif %}
 </body>
 </html>
